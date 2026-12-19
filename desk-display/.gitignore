@@ -1,0 +1,8 @@
+.pio/
+dist/
+local.ini
+# generated when the framework is rebuilt with custom_sdkconfig
+.dummy/
+managed_components/
+sdkconfig.defaults
+sdkconfig.*

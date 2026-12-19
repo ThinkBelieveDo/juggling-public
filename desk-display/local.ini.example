@@ -1,0 +1,9 @@
+; Copy to local.ini (not committed). Use the stable by-id path, never /dev/ttyACMn.
+[env:c3]
+upload_port = /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XX:XX:XX:XX:XX:XX-if00
+monitor_port = /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XX:XX:XX:XX:XX:XX-if00
+
+; CH340 boards all share one by-id name: plug in only one, and check its MAC before flashing.
+[env:nmtv154]
+upload_port = /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
+monitor_port = /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0

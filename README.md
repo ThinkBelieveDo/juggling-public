@@ -4,7 +4,7 @@ Open-source companions for [Juggling](https://getjuggling.com), the time tracker
 
 | Folder | What it is |
 |---|---|
-| [`desk-display/`](desk-display/) | Firmware for a small desk display that shows your running timer and starts or stops it with a touch. Runs on a ready-made ESP32 board: no soldering. |
+| [`desk-display/`](desk-display/) | Firmware for a small desk display that shows your running timer and starts or stops it with a touch. Runs on the Heltec / NMMiner NM-TV-154, a ready-made ESP32 board: no soldering. |
 | [`examples/python/`](examples/python/) | A short script that prints your timer and follows it live. |
 
 Both use the Juggling API, described at

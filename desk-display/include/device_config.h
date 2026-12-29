@@ -12,7 +12,6 @@
 #define JGL_SETUP_AP_PREFIX       "Juggling-Desk-"
 #define JGL_SETUP_HOLD_MS         3000               // hold the BOOT button this long at power-on to re-run setup
 #define JGL_HTTP_TIMEOUT_MS       10000
-#define JGL_REJOIN_AFTER_FAILURES 3
 #define JGL_SETUP_TOUCH_MS         5000               // boards with a touch pad: hold it this long, any time, for setup
 #define JGL_PRESS_EXPIRES_MS       15000              // a press we could not act on by then is dropped, never acted on late
 #define JGL_TOUCH_RATIO           85                 // touched when the reading falls below this % of its idle level

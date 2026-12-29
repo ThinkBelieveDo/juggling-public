@@ -29,6 +29,7 @@
 #include "live_policy.h"
 #include "serial_setup.h"
 #include "setup_ap.h"
+#include "recovery.h"
 #include "timezone.h"
 
 extern const char ca_roots_pem[] asm("_binary_certs_ca_roots_pem_start");
@@ -98,6 +99,7 @@ static void ledTick() {
 static uint32_t lastGoodMs = 0;          // millis() of the last HTTP 200, 0 = never
 static bool lastGoodRunning = false;     // what that poll said
 static uint8_t failuresInARow = 0;
+static uint32_t lastHeardMs = 0;   // when Juggling last answered anything (see recovery.h)
 
 // Decide what the LED shows after a poll FAILS (Wi-Fi down, TLS timeout, HTTP error).
 //   msSinceGood     ms since the last good poll (meaningless when lastGoodMs == 0)
@@ -575,9 +577,7 @@ static void onPush(JsonVariantConst timer) { applyTimer(timer, "push"); }
 // whether requests get through, and restart the radio when several in a row do not.
 static void rejoinIfStuck() {
     static uint8_t unreachable = 0;
-    if (lastGoodMs != 0 && failuresInARow <= 1) unreachable = 0;   // a check worked since
-    if (++unreachable < JGL_REJOIN_AFTER_FAILURES) return;
-    unreachable = 0;
+    if (!jgl_rejoin_due(&unreachable, lastGoodMs != 0 && failuresInARow <= 1)) return;   // <= 1: a check worked since
     Serial.printf("[wifi] %d checks in a row got nowhere; rejoining (rssi %d dBm)\n",
                   JGL_REJOIN_AFTER_FAILURES, (int)WiFi.RSSI());
     WiFi.disconnect(true, false);             // radio off, saved network kept
@@ -603,6 +603,7 @@ static void pollOnce() {
         Serial.println("[poll] clock not set yet (NTP pending); skipping HTTPS — certificates can't be checked");
         showFailure("Setting the clock", "Waiting for the time");
         pollFailed();
+        rejoinIfStuck();   // the time comes from the internet: a link that carries nothing never sets it
         return;
     }
 
@@ -630,6 +631,7 @@ static void pollOnce() {
     String body = code > 0 ? http.getString() : String();
     heapConnected = ESP.getFreeHeap();   // TLS session still allocated here
     http.end();
+    if (code > 0) lastHeardMs = millis();
     const uint32_t took = millis() - t0;
 
     Serial.printf("[heap] before=%u connected=%u tls_cost=%d min_ever=%u largest_block=%u (took %ums)\n",
@@ -703,6 +705,7 @@ static void act(Press press) {
         if (code > 0 && deserializeJson(doc, http.getString())) doc.clear();
         http.end();
     }
+    if (code > 0) lastHeardMs = millis();
     Serial.printf("[button] HTTP %d %s\n", code, doc["code"] | "");
     if (code >= 200 && code < 300 && doc["running"].is<bool>()) {
         applyTimer(doc.as<JsonVariantConst>(), "button");
@@ -744,8 +747,20 @@ void setup() {
     else Serial.printf("[time] clock set: %s local\n", localHHMM(time(nullptr)).c_str());
 
     liveBegin(settings.apiHost, settings.apiKey, onPush);
+    lastHeardMs = millis();                   // the 15 minutes count from here
     pollOnce();
     lastPoll = millis();
+}
+
+// The last resort, when restarting the Wi-Fi hasn't brought Juggling back. Settings are
+// saved, so a restart loses nothing; while the internet stays down it repeats every 15 minutes.
+static void restartIfLongSilent() {
+    if (liveUp()) lastHeardMs = millis();
+    if (!jgl_restart_due(millis(), lastHeardMs)) return;
+    Serial.printf("[wifi] no answer from Juggling for %u min; restarting the board\n", JGL_RESTART_AFTER_MS / 60000u);
+    showMessage("Restarting", "No answer from Juggling", "for 15 minutes");
+    delay(2000);
+    ESP.restart();
 }
 
 void loop() {
@@ -762,5 +777,6 @@ void loop() {
         pollOnce();
         lastPoll = millis();
     }
+    restartIfLongSilent();
     delay(20);
 }
